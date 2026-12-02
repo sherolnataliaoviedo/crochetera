@@ -10,7 +10,7 @@ import type { BibliotecaPruebas } from './pruebas';
 
 interface Props extends BibliotecaPruebas {
   lanas: LanaGuardada[];
-  guardar: (calculo: Estimacion, nombreTrabajo: string) => void;
+  guardar: (calculo: Estimacion, nombreTrabajo: string) => Promise<void>;
 }
 
 export function PantallaCalculadora({ pruebas, predeterminadaId, lanas, guardar }: Props) {
@@ -18,6 +18,7 @@ export function PantallaCalculadora({ pruebas, predeterminadaId, lanas, guardar 
   const [idLana, elegirLana] = useState(lanas.length === 1 ? lanas[0].id : '');
   const [calculo, ponerCalculo] = useState<Estimacion>();
   const [error, ponerError] = useState('');
+  const [guardando, indicarGuardando] = useState(false);
   const [errorGuardar, ponerErrorGuardar] = useState('');
   const [nombreTrabajo, cambiarNombreTrabajo] = useState('');
   const tituloResultado = useRef<HTMLHeadingElement>(null);
@@ -65,12 +66,15 @@ export function PantallaCalculadora({ pruebas, predeterminadaId, lanas, guardar 
     });
   }
 
-  function guardarResultado() {
-    if (!calculo) return;
+  async function guardarResultado() {
+    if (!calculo || guardando) return;
+    indicarGuardando(true);
     try {
-      guardar(calculo, nombreTrabajo);
+      await guardar(calculo, nombreTrabajo);
     } catch {
-      ponerErrorGuardar('No pudimos guardar el cálculo en este dispositivo. Inténtalo de nuevo.');
+      ponerErrorGuardar('No pudimos guardar el cálculo. Inténtalo de nuevo.');
+    } finally {
+      indicarGuardando(false);
     }
   }
 
@@ -129,7 +133,7 @@ export function PantallaCalculadora({ pruebas, predeterminadaId, lanas, guardar 
               </div>
             </div>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="boton" type="submit"><Calculator size={20} aria-hidden="true" /> Calcular</button>
+            <button className="boton" type="submit" disabled={guardando}><Calculator size={20} aria-hidden="true" /> Calcular</button>
           </form>
         ) : (
           <section className="panel estado-vacio">
@@ -142,11 +146,11 @@ export function PantallaCalculadora({ pruebas, predeterminadaId, lanas, guardar 
         {calculo && <section className="resumen-calculo" aria-labelledby="titulo-resultado">
           <h2 id="titulo-resultado" tabIndex={-1} ref={tituloResultado}>Estimación para tu tejido</h2>
           <DetalleCalculo calculo={calculo} />
-          <form className="panel guardar-trabajo" onSubmit={(evento) => { evento.preventDefault(); guardarResultado(); }}>
+          <form className="panel guardar-trabajo" onSubmit={(evento) => { evento.preventDefault(); void guardarResultado(); }}>
             <Campo nombre="nombreTrabajo" etiqueta="Nombre del trabajo" ejemplo="Bolso de algodón"
               texto={nombreTrabajo} alCambiar={cambiarNombreTrabajo} alfanumerico opcional />
             {errorGuardar && <p className="error" role="alert">{errorGuardar}</p>}
-            <button className="boton" type="submit">
+            <button className="boton" type="submit" disabled={guardando}>
               <Bookmark size={19} aria-hidden="true" /> Guardar este cálculo
             </button>
           </form>

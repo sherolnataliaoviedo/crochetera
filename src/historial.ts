@@ -1,3 +1,4 @@
+import type { AlmacenDatos } from './almacenDatos';
 import type { DatosPatron, ResultadoPatron } from './calculos';
 
 export interface Estimacion {
@@ -17,7 +18,7 @@ export interface CalculoGuardado extends Estimacion, Trabajo {
   fecha: number;
 }
 
-const clave = 'crochetera.historial';
+export const claveHistorial = 'crochetera.historial';
 
 function esRegistroNumerico(valor: unknown, campos: string[]) {
   if (typeof valor !== 'object' || valor === null) return false;
@@ -39,8 +40,8 @@ function esGuardado(valor: unknown): valor is Estimacion & Partial<Trabajo> & { 
     ]);
 }
 
-function leerGuardados(): CalculoGuardado[] {
-  const texto = localStorage.getItem(clave);
+function leerGuardados(almacen: AlmacenDatos): CalculoGuardado[] {
+  const texto = almacen.getItem(claveHistorial);
   const datos: unknown = texto === null ? [] : JSON.parse(texto);
   if (!Array.isArray(datos)) return [];
   return datos.filter(esGuardado).map((trabajo) => ({
@@ -52,25 +53,25 @@ function leerGuardados(): CalculoGuardado[] {
   }));
 }
 
-export function leerHistorial() {
+export function leerHistorial(almacen: AlmacenDatos = localStorage) {
   try {
-    return leerGuardados();
+    return leerGuardados(almacen);
   } catch {
     return [];
   }
 }
 
-export function guardarCalculo(calculo: Estimacion, nombreTrabajo: string) {
-  const anteriores = leerGuardados();
+export function guardarCalculo(calculo: Estimacion, nombreTrabajo: string, almacen: AlmacenDatos) {
+  const anteriores = leerGuardados(almacen);
   if (anteriores.some(({ id }) => id === calculo.id)) return anteriores;
   const historial = [{ ...calculo, nombreTrabajo: nombreTrabajo.trim() || calculo.lanaNombre, fecha: Date.now() }, ...anteriores];
-  localStorage.setItem(clave, JSON.stringify(historial));
+  almacen.setItem(claveHistorial, JSON.stringify(historial));
   return historial;
 }
-export function actualizarTrabajo(id: string, cambios: Trabajo) {
-  const anteriores = leerGuardados();
+export function actualizarTrabajo(id: string, cambios: Trabajo, almacen: AlmacenDatos) {
+  const anteriores = leerGuardados(almacen);
   if (!anteriores.some((trabajo) => trabajo.id === id)) throw new Error('El trabajo ya no está guardado.');
   const historial = anteriores.map((trabajo) => trabajo.id === id ? { ...trabajo, ...cambios } : trabajo);
-  localStorage.setItem(clave, JSON.stringify(historial));
+  almacen.setItem(claveHistorial, JSON.stringify(historial));
   return historial;
 }

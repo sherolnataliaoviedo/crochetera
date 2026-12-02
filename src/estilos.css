@@ -321,3 +321,20 @@ h2 { font-weight: 700; font-size: 1.35rem; letter-spacing: -.022em; line-height:
 @media (min-width: 52rem) {
   .seguimiento-trabajo { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 }
+
+.enlace-cuenta { margin-left: auto; text-decoration: none; flex: none; }
+.enlace-cuenta[aria-current] { background: var(--lavanda); }
+.panel-cuenta { max-width: 40rem; }
+.formulario-cuenta { display: grid; gap: .8rem; margin-bottom: 1rem; }
+.formulario-cuenta .boton { margin-top: .25rem; }
+.correo-cuenta { margin-bottom: 1rem; overflow-wrap: anywhere; }
+.importar-cuenta { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--borde); }
+.importar-cuenta h3 { font-weight: 700; margin-bottom: .55rem; }
+.importar-cuenta p { margin-bottom: .6rem; }
+.aviso-nube { display: flex; gap: .55rem 1rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+.boton:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 365px) {
+  .enlace-cuenta { padding-inline: .45rem; }
+  .enlace-cuenta svg { display: none; }
+}

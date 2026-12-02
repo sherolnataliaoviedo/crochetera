@@ -19,7 +19,8 @@ Crochetera es «Tu calculadora y cuaderno de cuentas de tejidos», una aplicaci�
 - Usar React, Vite, TypeScript y Tailwind CSS.
 - Hacer una aplicación web progresiva (PWA) instalable en celulares. Diseñar primero para pantallas pequeñas.
 - Escribir toda la interfaz, incluidos los mensajes de error, en español de Colombia.
-- En la primera etapa, guardar los datos en el dispositivo con IndexedDB o localStorage, sin servidor de aplicación ni cuentas de usuario.
+- Permitir trabajar sin cuenta con IndexedDB y localStorage. Con una cuenta de Supabase Auth, guardar las pruebas, lanas, trabajos y fotos en el perfil de la usuaria y permitir copiar los datos previos del navegador.
+- Proteger los perfiles y las fotos en Supabase con Row Level Security. En el navegador usar solo la URL y clave publicable.
 - Mantener el código claro y las fórmulas en un archivo propio, separado de la interfaz. Cubrir los cálculos con pruebas automáticas.
 
 ## Cómo colaborar

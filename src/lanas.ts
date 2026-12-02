@@ -1,3 +1,5 @@
+import type { AlmacenDatos } from './almacenDatos';
+
 export interface DatosLana {
   nombre: string;
   gramosOvillo: number;
@@ -8,7 +10,7 @@ export interface LanaGuardada extends DatosLana {
   id: string;
 }
 
-const clave = 'crochetera.lanas';
+export const claveLanas = 'crochetera.lanas';
 
 function esLana(valor: unknown): valor is LanaGuardada {
   if (typeof valor !== 'object' || valor === null) return false;
@@ -19,23 +21,23 @@ function esLana(valor: unknown): valor is LanaGuardada {
     && typeof lana.precioOvillo === 'number' && Number.isFinite(lana.precioOvillo) && lana.precioOvillo >= 0;
 }
 
-function leerGuardadas(): LanaGuardada[] {
-  const datos = localStorage.getItem(clave);
+function leerGuardadas(almacen: AlmacenDatos): LanaGuardada[] {
+  const datos = almacen.getItem(claveLanas);
   if (datos === null) return [];
   const valor: unknown = JSON.parse(datos);
   return Array.isArray(valor) ? valor.filter(esLana) : [];
 }
 
-export function leerLanas() {
+export function leerLanas(almacen: AlmacenDatos = localStorage) {
   try {
-    return leerGuardadas();
+    return leerGuardadas(almacen);
   } catch {
     return [];
   }
 }
 
-export function editarLana(datos: DatosLana, id?: string) {
-  const lanas = leerGuardadas();
+export function editarLana(datos: DatosLana, id: string | undefined, almacen: AlmacenDatos) {
+  const lanas = leerGuardadas(almacen);
   const lana = { ...datos, id: id ?? crypto.getRandomValues(new Uint32Array(4)).join('-') };
   if (id !== undefined && !lanas.some((guardada) => guardada.id === id)) {
     throw new Error('La lana ya no está guardada.');
@@ -43,12 +45,12 @@ export function editarLana(datos: DatosLana, id?: string) {
   const actualizadas = id === undefined
     ? [lana, ...lanas]
     : lanas.map((guardada) => guardada.id === id ? lana : guardada);
-  localStorage.setItem(clave, JSON.stringify(actualizadas));
+  almacen.setItem(claveLanas, JSON.stringify(actualizadas));
   return { lanas: actualizadas, lana };
 }
 
-export function borrarLana(id: string) {
-  const lanas = leerGuardadas().filter((lana) => lana.id !== id);
-  localStorage.setItem(clave, JSON.stringify(lanas));
+export function borrarLana(id: string, almacen: AlmacenDatos) {
+  const lanas = leerGuardadas(almacen).filter((lana) => lana.id !== id);
+  almacen.setItem(claveLanas, JSON.stringify(lanas));
   return lanas;
 }

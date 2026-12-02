@@ -33,11 +33,12 @@ function datosIniciales(prueba: PruebaGuardada | undefined, rehacer: boolean) {
 interface Props {
   prueba?: PruebaGuardada;
   rehacer: boolean;
-  guardar: (datos: Prueba & DatosPrueba) => void;
+  guardar: (datos: Prueba & DatosPrueba) => Promise<void>;
+  ocupada: boolean;
   limpiarAviso: () => void;
 }
 
-export function EditorPrueba({ prueba, rehacer, guardar, limpiarAviso }: Props) {
+export function EditorPrueba({ prueba, rehacer, guardar, ocupada, limpiarAviso }: Props) {
   const [campos, cambiarCampos] = useState(() => datosIniciales(prueba, rehacer));
   const [error, avisarError] = useState('');
   const puntosPorVuelta = convertirNumero(campos.puntosPorVuelta);
@@ -86,8 +87,9 @@ export function EditorPrueba({ prueba, rehacer, guardar, limpiarAviso }: Props) 
     limpiarAviso();
   }
 
-  function enviar(evento: FormEvent<HTMLFormElement>) {
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (ocupada) return;
     const ficha = {
       nombre: campos.nombre.trim(),
       tipoPunto: campos.tipoPunto.trim(),
@@ -106,16 +108,16 @@ export function EditorPrueba({ prueba, rehacer, guardar, limpiarAviso }: Props) 
     if (!pesoValido || gramos <= 0) return avisarError('Escribe un peso mayor que cero, con hasta un decimal. Por ejemplo, 2,5 g.');
     if (!esPrueba(medidas)) return avisarError('Escribe un ancho y un alto mayores que cero.');
     try {
-      guardar({ ...medidas, ...ficha, crochetMm: ficha.crochetMm || null });
+      await guardar({ ...medidas, ...ficha, crochetMm: ficha.crochetMm || null });
       avisarError('');
     } catch {
-      avisarError('No pudimos guardar tu prueba en este dispositivo. Inténtalo de nuevo.');
+      avisarError('No pudimos guardar tu prueba. Inténtalo de nuevo.');
     }
   }
 
   return (
     <>
-      <form id="formulario-prueba" noValidate onSubmit={enviar}>
+      <form id="formulario-prueba" noValidate onSubmit={(evento) => void enviar(evento)}>
         <div className="grid grid-cols-2 gap-x-3 gap-y-4">
           <div className="col-span-2">
             <Campo {...campo('nombre')} etiqueta="Nombre de la prueba" ejemplo="Punto bajo con algodón" alfanumerico />
@@ -146,7 +148,7 @@ export function EditorPrueba({ prueba, rehacer, guardar, limpiarAviso }: Props) 
           </p>}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="boton" type="submit">
+        <button className="boton" type="submit" disabled={ocupada}>
           <Check size={20} aria-hidden="true" /> {rehacer ? 'Guardar nueva medición' : prueba ? 'Guardar cambios' : 'Guardar prueba'}
         </button>
       </form>

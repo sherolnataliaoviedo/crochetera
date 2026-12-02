@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { EjecutarDatos } from './almacenDatos';
 import type { FormEvent } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { calcularCostoPorGramo } from './calculos';
@@ -8,15 +9,17 @@ import type { LanaGuardada } from './lanas';
 
 interface Props {
   lanas: LanaGuardada[];
-  cambiarLanas: (lanas: LanaGuardada[]) => void;
+  ejecutar: EjecutarDatos;
+  enLaNube: boolean;
 }
 
-export function PantallaLana({ lanas, cambiarLanas }: Props) {
+export function PantallaLana({ lanas, ejecutar, enLaNube }: Props) {
   const [idEdicion, elegirEdicion] = useState<string>();
   const [nombre, cambiarNombre] = useState('');
   const [peso, cambiarPeso] = useState('');
   const [precio, cambiarPrecio] = useState('');
   const [confirmarBorrado, cambiarConfirmacion] = useState(false);
+  const [ocupada, indicarOcupada] = useState(false);
   const [error, ponerError] = useState('');
   const [aviso, ponerAviso] = useState('');
   const lana = lanas.find(({ id }) => id === idEdicion);
@@ -37,33 +40,39 @@ export function PantallaLana({ lanas, cambiarLanas }: Props) {
     document.getElementById('editor-lana')?.scrollIntoView({ block: 'nearest' });
   }
 
-  function guardar(evento: FormEvent<HTMLFormElement>) {
+  async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (ocupada) return;
     ponerAviso('');
     const nombreLimpio = nombre.trim();
     if (!nombreLimpio) return ponerError('Escribe un nombre para tu lana.');
     if (!pesoValido) return ponerError('Escribe el peso de un ovillo completo, mayor que cero.');
     if (!precioValido || !Number.isFinite(costo)) return ponerError('Escribe un costo válido en pesos colombianos.');
+    indicarOcupada(true);
     try {
-      const guardado = editarLana({ nombre: nombreLimpio, gramosOvillo, precioOvillo }, idEdicion);
-      cambiarLanas(guardado.lanas);
+      const guardado = await ejecutar((almacen) => editarLana({ nombre: nombreLimpio, gramosOvillo, precioOvillo }, idEdicion, almacen));
       elegirEdicion(guardado.lana.id);
       cambiarNombre(nombreLimpio);
       cambiarConfirmacion(false);
       ponerError('');
-      ponerAviso('Lana guardada en este dispositivo.');
+      ponerAviso(enLaNube ? 'Lana guardada en tu cuenta.' : 'Lana guardada en este dispositivo.');
     } catch {
       ponerError('No pudimos guardar la lana. Inténtalo de nuevo.');
+    } finally {
+      indicarOcupada(false);
     }
   }
 
-  function borrar(id: string) {
+  async function borrar(id: string) {
+    indicarOcupada(true);
     try {
-      cambiarLanas(borrarLana(id));
+      await ejecutar((almacen) => borrarLana(id, almacen));
       editar();
       ponerAviso('Lana borrada.');
     } catch {
       ponerError('No pudimos borrar la lana. Inténtalo de nuevo.');
+    } finally {
+      indicarOcupada(false);
     }
   }
 
@@ -77,11 +86,11 @@ export function PantallaLana({ lanas, cambiarLanas }: Props) {
         <section id="editor-lana" className="panel" aria-labelledby="titulo-lana">
           <div className="encabezado-panel">
             <h2 id="titulo-lana">{lana ? 'Editar lana' : 'Nueva lana'}</h2>
-            {lana && <button className="boton-secundario" type="button" onClick={() => editar()}>
+            {lana && <button className="boton-secundario" type="button" disabled={ocupada} onClick={() => editar()}>
               <Plus size={18} aria-hidden="true" /> Nueva lana
             </button>}
           </div>
-          <form noValidate onSubmit={guardar}
+          <form noValidate onSubmit={(evento) => void guardar(evento)}
             onChange={() => { ponerError(''); ponerAviso(''); }}>
             <div className="grid grid-cols-2 gap-x-3 gap-y-4">
               <div className="col-span-2">
@@ -97,7 +106,7 @@ export function PantallaLana({ lanas, cambiarLanas }: Props) {
               <span>Costo por gramo</span><strong>{pesosPorGramo.format(costo)} / g</strong>
             </p>}
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="boton" type="submit">
+            <button className="boton" type="submit" disabled={ocupada}>
               <Check size={20} aria-hidden="true" /> {lana ? 'Guardar cambios' : 'Guardar lana'}
             </button>
           </form>
@@ -106,14 +115,14 @@ export function PantallaLana({ lanas, cambiarLanas }: Props) {
             <div className="confirmar-borrado acciones-lana" role="group" aria-label="Confirmar borrado de lana">
               <p>¿Quieres borrar «{lana.nombre}»?</p>
               <div className="acciones-prueba">
-                <button className="boton-secundario" type="button" onClick={() => cambiarConfirmacion(false)}>Cancelar</button>
-                <button className="boton-secundario boton-borrar" type="button" onClick={() => borrar(lana.id)}>
+                <button className="boton-secundario" type="button" disabled={ocupada} onClick={() => cambiarConfirmacion(false)}>Cancelar</button>
+                <button className="boton-secundario boton-borrar" type="button" disabled={ocupada} onClick={() => void borrar(lana.id)}>
                   Sí, borrar lana
                 </button>
               </div>
             </div>
           ) : (
-            <button className="boton-secundario boton-borrar acciones-lana" type="button"
+            <button className="boton-secundario boton-borrar acciones-lana" type="button" disabled={ocupada}
               onClick={() => cambiarConfirmacion(true)}>
               <Trash2 size={16} aria-hidden="true" /> Borrar lana
             </button>
@@ -125,7 +134,7 @@ export function PantallaLana({ lanas, cambiarLanas }: Props) {
             <ul>
               {lanas.map((guardada) => (
                 <li key={guardada.id}>
-                  <button className="prueba-guardada" type="button" aria-pressed={guardada.id === idEdicion}
+                  <button className="prueba-guardada" type="button" disabled={ocupada} aria-pressed={guardada.id === idEdicion}
                     onClick={() => editar(guardada)}>
                     <strong>{guardada.nombre}</strong>
                     <span>{numero.format(guardada.gramosOvillo)} g · {pesos.format(guardada.precioOvillo)} por ovillo</span>

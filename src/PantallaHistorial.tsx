@@ -3,7 +3,8 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Camera, ChevronDown, ImagePlus, Save, Trash2 } from 'lucide-react';
 import { diferenciaDeHoras } from './calculos';
 import { DetalleCalculo, precioEstimado } from './DetalleCalculo';
-import { borrarFoto, guardarFoto, leerFoto, prepararFoto } from './fotosTrabajos';
+import { prepararFoto } from './fotosTrabajos';
+import type { AccesoFotos } from './almacenDatos';
 import { Campo, convertirNumero, numero } from './formulario';
 import type { CalculoGuardado, Trabajo } from './historial';
 
@@ -11,17 +12,20 @@ const fechaCorta = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeS
 
 interface Props {
   historial: CalculoGuardado[];
-  actualizar: (id: string, cambios: Trabajo) => void;
+  actualizar: (id: string, cambios: Trabajo) => Promise<void>;
+  fotos: AccesoFotos;
 }
 
-function FichaTrabajo({ trabajo, abierta, actualizar }: {
+function FichaTrabajo({ trabajo, abierta, actualizar, fotos }: {
   trabajo: CalculoGuardado;
   abierta: boolean;
   actualizar: Props['actualizar'];
+  fotos: AccesoFotos;
 }) {
   const { id, nombreTrabajo, horasReales, resultado } = trabajo;
   const [nombre, cambiarNombre] = useState(nombreTrabajo);
   const [horas, cambiarHoras] = useState(horasReales === undefined ? '' : String(horasReales).replace('.', ','));
+  const [guardando, indicarGuardando] = useState(false);
   const [aviso, ponerAviso] = useState('');
   const [error, ponerError] = useState('');
   const [foto, ponerFoto] = useState<Blob>();
@@ -32,7 +36,7 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
 
   useEffect(() => {
     let activa = true;
-    void leerFoto(id).then((guardada) => {
+    void fotos.leer(id).then((guardada) => {
       if (activa) ponerFoto(guardada);
     }).catch(() => {
       if (activa) ponerErrorFoto('No pudimos abrir la foto guardada.');
@@ -40,7 +44,7 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
       if (activa) cambiarFotoOcupada(false);
     });
     return () => { activa = false; };
-  }, [id]);
+  }, [fotos, id]);
 
   useEffect(() => {
     const direccion = foto && URL.createObjectURL(foto);
@@ -48,8 +52,9 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
     return () => { if (direccion) URL.revokeObjectURL(direccion); };
   }, [foto]);
 
-  function guardarDatos(evento: FormEvent<HTMLFormElement>) {
+  async function guardarDatos(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (guardando) return;
     ponerAviso('');
     ponerError('');
     const nombreLimpio = nombre.trim();
@@ -59,12 +64,15 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
       return ponerError('Escribe las horas reales como un número mayor o igual a cero. Puedes usar decimales, como 4,5.');
     }
 
+    indicarGuardando(true);
     try {
-      actualizar(id, { nombreTrabajo: nombreLimpio, horasReales: tiempo });
+      await actualizar(id, { nombreTrabajo: nombreLimpio, horasReales: tiempo });
       cambiarNombre(nombreLimpio);
       ponerAviso('Trabajo actualizado.');
     } catch {
-      ponerError('No pudimos guardar los cambios en este dispositivo. Inténtalo de nuevo.');
+      ponerError('No pudimos guardar los cambios. Inténtalo de nuevo.');
+    } finally {
+      indicarGuardando(false);
     }
   }
 
@@ -77,11 +85,11 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
     ponerErrorFoto('');
     try {
       const preparada = await prepararFoto(archivo);
-      await guardarFoto(id, preparada);
+      await fotos.guardar(id, preparada);
       ponerFoto(preparada);
       ponerAvisoFoto('Foto guardada.');
     } catch {
-      ponerErrorFoto('No pudimos guardar esa foto. Prueba con una imagen JPG o PNG.');
+      ponerErrorFoto('No pudimos guardar esa foto. Revisa la conexión si usas tu cuenta y elige una imagen JPG o PNG.');
     } finally {
       cambiarFotoOcupada(false);
     }
@@ -92,7 +100,7 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
     ponerAvisoFoto('');
     ponerErrorFoto('');
     try {
-      await borrarFoto(id);
+      await fotos.borrar(id);
       ponerFoto(undefined);
       ponerAvisoFoto('Foto retirada.');
     } catch {
@@ -132,14 +140,14 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
             </dl>
             <p className="nota-prueba">Prueba: {trabajo.pruebaNombre} · Lana: {trabajo.lanaNombre}</p>
           </div>
-          <form onSubmit={guardarDatos} noValidate className="formulario-trabajo"
+          <form onSubmit={(evento) => void guardarDatos(evento)} noValidate className="formulario-trabajo"
             onChange={() => { ponerAviso(''); ponerError(''); }}>
             <Campo nombre="nombreTrabajo" etiqueta="Nombre del trabajo" ejemplo="Bolso de algodón"
               texto={nombre} alCambiar={cambiarNombre} alfanumerico />
             <Campo nombre="horasReales" etiqueta="Horas reales (opcional)" unidad="h" ejemplo="4,5"
               texto={horas} alCambiar={cambiarHoras} opcional />
             <p className="nota-prueba">Por ejemplo, escribe 4,5 para 4 horas y 30 minutos.</p>
-            <button className="boton-secundario" type="submit"><Save size={17} aria-hidden="true" /> Guardar cambios</button>
+            <button className="boton-secundario" type="submit" disabled={guardando}><Save size={17} aria-hidden="true" /> Guardar cambios</button>
             {aviso && <p className="confirmacion" role="status">{aviso}</p>}
             {error && <p className="error" role="alert">{error}</p>}
           </form>
@@ -164,7 +172,7 @@ function FichaTrabajo({ trabajo, abierta, actualizar }: {
   );
 }
 
-export function PantallaHistorial({ historial, actualizar }: Props) {
+export function PantallaHistorial({ historial, actualizar, fotos }: Props) {
   return (
     <>
       <section className="intro">
@@ -180,7 +188,7 @@ export function PantallaHistorial({ historial, actualizar }: Props) {
       ) : (
         <ul className="lista-historial">
           {historial.map((trabajo, indice) => <FichaTrabajo key={trabajo.id}
-            trabajo={trabajo} abierta={indice === 0} actualizar={actualizar} />)}
+            trabajo={trabajo} abierta={indice === 0} actualizar={actualizar} fotos={fotos} />)}
         </ul>
       )}
     </>

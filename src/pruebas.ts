@@ -1,3 +1,4 @@
+import type { AlmacenDatos } from './almacenDatos';
 import { esPrueba, tiempoEnSegundos } from './calculos';
 import type { Prueba } from './calculos';
 
@@ -15,10 +16,10 @@ export interface BibliotecaPruebas {
   predeterminadaId: string | null;
 }
 
-const clave = 'crochetera.pruebas';
+export const clavePruebas = 'crochetera.pruebas';
 
-function leerJson(claveDatos: string): unknown {
-  const texto = localStorage.getItem(claveDatos);
+function leerJson(almacen: AlmacenDatos, claveDatos: string): unknown {
+  const texto = almacen.getItem(claveDatos);
   try {
     return texto === null ? null : JSON.parse(texto);
   } catch {
@@ -53,8 +54,8 @@ function normalizarLista(datos: unknown[]) {
   return datos.map(normalizarPrueba).filter((prueba) => prueba !== undefined);
 }
 
-function leerBiblioteca(): BibliotecaPruebas {
-  const datos = leerJson(clave);
+function leerBiblioteca(almacen: AlmacenDatos): BibliotecaPruebas {
+  const datos = leerJson(almacen, clavePruebas);
   if (Array.isArray(datos)) return { pruebas: normalizarLista(datos), predeterminadaId: null };
   if (datos && typeof datos === 'object' && 'pruebas' in datos && Array.isArray(datos.pruebas)) {
     const pruebas = normalizarLista(datos.pruebas);
@@ -62,47 +63,50 @@ function leerBiblioteca(): BibliotecaPruebas {
     return { pruebas, predeterminadaId: pruebas.find((prueba) => prueba.id === id)?.id ?? null };
   }
 
-  const anterior = leerJson('crochetera.prueba');
+  const anterior = leerJson(almacen, 'crochetera.prueba');
   const pruebas = anterior && typeof anterior === 'object'
     ? normalizarLista([{ ...anterior, id: 'anterior', nombre: 'Mi primera prueba' }])
     : [];
   return { pruebas, predeterminadaId: null };
 }
 
-export function leerPruebas(): BibliotecaPruebas {
+export function leerPruebas(almacen: AlmacenDatos = localStorage): BibliotecaPruebas {
   try {
-    return leerBiblioteca();
+    return leerBiblioteca(almacen);
   } catch {
     return { pruebas: [], predeterminadaId: null };
   }
 }
 
-function actualizarBiblioteca(cambiar: (actual: BibliotecaPruebas) => BibliotecaPruebas) {
-  const actualizada = cambiar(leerBiblioteca());
-  localStorage.setItem(clave, JSON.stringify(actualizada));
+function actualizarBiblioteca(almacen: AlmacenDatos, cambiar: (actual: BibliotecaPruebas) => BibliotecaPruebas) {
+  const actualizada = cambiar(leerBiblioteca(almacen));
+  almacen.setItem(clavePruebas, JSON.stringify(actualizada));
   return actualizada;
 }
 
-export function guardarPrueba(datos: Prueba & DatosPrueba, id?: string) {
+export function guardarPrueba(datos: Prueba & DatosPrueba, id: string | undefined, almacen: AlmacenDatos) {
   const prueba = { ...datos, id: id ?? crypto.getRandomValues(new Uint32Array(4)).join('-') };
-  const biblioteca = actualizarBiblioteca((actual) => ({
-    ...actual,
-    pruebas: actual.pruebas.some((guardada) => guardada.id === prueba.id)
-      ? actual.pruebas.map((guardada) => guardada.id === prueba.id ? prueba : guardada)
-      : [prueba, ...actual.pruebas],
-  }));
+  const biblioteca = actualizarBiblioteca(almacen, (actual) => {
+    if (id && !actual.pruebas.some((guardada) => guardada.id === id)) throw new Error('La prueba ya no está guardada.');
+    return {
+      ...actual,
+      pruebas: id
+        ? actual.pruebas.map((guardada) => guardada.id === id ? prueba : guardada)
+        : [prueba, ...actual.pruebas],
+    };
+  });
   return { biblioteca, prueba };
 }
 
-export function marcarPredeterminada(id: string) {
-  return actualizarBiblioteca((actual) => ({
+export function marcarPredeterminada(id: string, almacen: AlmacenDatos) {
+  return actualizarBiblioteca(almacen, (actual) => ({
     ...actual,
     predeterminadaId: actual.pruebas.some((prueba) => prueba.id === id) ? id : actual.predeterminadaId,
   }));
 }
 
-export function borrarPrueba(id: string) {
-  return actualizarBiblioteca((actual) => ({
+export function borrarPrueba(id: string, almacen: AlmacenDatos) {
+  return actualizarBiblioteca(almacen, (actual) => ({
     pruebas: actual.pruebas.filter((prueba) => prueba.id !== id),
     predeterminadaId: actual.predeterminadaId === id ? null : actual.predeterminadaId,
   }));
