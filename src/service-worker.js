@@ -2,9 +2,10 @@
 const scope = self.registration.scope;
 const prefix = 'crochetera:' + scope + ':';
 const cacheName = prefix + version;
-const indexUrl = new URL('index.html', scope).href;
+// El alojamiento puede redirigir index.html. Guarda la URL inicial sin redirección.
+const homeUrl = scope;
 const appFiles = new Set(files.map((file) => new URL(file, scope).href));
-appFiles.add(indexUrl);
+appFiles.add(homeUrl);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll([...appFiles])));
@@ -29,7 +30,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     // Estos archivos estáticos tienen el mismo contenido para todas las peticiones.
-    const cached = await cache.match(isNavigation ? indexUrl : request, { ignoreVary: true });
+    const cached = await cache.match(isNavigation ? homeUrl : request, { ignoreVary: true });
     return cached ?? fetch(request);
   })());
 });

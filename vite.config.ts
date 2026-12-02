@@ -21,8 +21,10 @@ export default defineConfig({
         for (const name of publicFiles) {
           version.update(readFileSync(new URL('./public/' + name, import.meta.url)));
         }
-        const files = [...Object.keys(bundle), ...publicFiles].sort();
-        for (const name of Object.keys(bundle).sort()) {
+        // Los archivos que agregue el proveedor para desplegar no forman parte de la app.
+        const nombresApp = Object.keys(bundle).filter((name) => name === 'index.html' || name.startsWith('assets/')).sort();
+        const files = [...nombresApp.filter((name) => name !== 'index.html'), ...publicFiles].sort();
+        for (const name of nombresApp) {
           const item = bundle[name];
           version.update(name).update(item.type === 'asset' ? item.source : item.code);
         }
